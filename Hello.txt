@@ -1,0 +1,1929 @@
+<---index.php--->
+
+<?php
+session_start();
+require_once 'db.php';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Philippine National Election System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Philippine National Election System</h1>
+    <nav>
+        <a href="index.php">Home</a>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+    <table>
+        <thead>
+            <tr>
+                <th>Module</th>
+                <th>Description</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Positions Management</td>
+                <td>Add, update, and delete election positions</td>
+                <td><a href="positions.php">Manage Positions</a></td>
+            </tr>
+            <tr>
+                <td>Candidates Management</td>
+                <td>Add, update, and delete candidates</td>
+                <td><a href="candidates.php">Manage Candidates</a></td>
+            </tr>
+            <tr>
+                <td>Voters Management</td>
+                <td>Add, update, and manage voters</td>
+                <td><a href="voters.php">Manage Voters</a></td>
+            </tr>
+            <tr>
+                <td>Voting</td>
+                <td>Cast your vote</td>
+                <td><a href="voting.php">Vote Now</a></td>
+            </tr>
+            <tr>
+                <td>Election Results</td>
+                <td>View detailed results</td>
+                <td><a href="results.php">View Results</a></td>
+            </tr>
+            <tr>
+                <td>Election Winners</td>
+                <td>See the winners</td>
+                <td><a href="winners.php">View Winners</a></td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>
+
+<---candidates.php--->
+<?php
+session_start();
+include 'db.php';
+
+// ADD CANDIDATE
+if(isset($_POST['add'])) {
+    $candFName = $_POST['candFName'];
+    $candLName = $_POST['candLName'];
+    $posID = $_POST['posID'];
+    $candStat = $_POST['candStat'];
+
+    $sql = "INSERT INTO candidates (candFName, candLName, posID, candStat) 
+            VALUES ('$candFName', '$candLName', '$posID', '$candStat')";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: candidates.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+// UPDATE CANDIDATE
+if(isset($_POST['update'])) {
+    $candID = $_POST['candID'];
+    $candFName = $_POST['candFName'];
+    $candLName = $_POST['candLName'];
+    $posID = $_POST['posID'];
+    $candStat = $_POST['candStat'];
+    
+    $sql = "UPDATE candidates SET 
+            candFName = '$candFName',
+            candLName = '$candLName',
+            posID = '$posID',
+            candStat = '$candStat'
+            WHERE candID = '$candID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: candidates.php");
+    } else {
+        echo "Error updating record: " . $conn->error;
+    }
+}
+
+// DEACTIVATE/ACTIVATE CANDIDATE
+if(isset($_POST['toggle'])) {
+    $candID = $_POST['candID'];
+    $currentStatus = $_POST['currentStatus'];
+    
+    $newStatus = ($currentStatus == 'Active') ? 'Inactive' : 'Active';
+    
+    $sql = "UPDATE candidates SET candStat = '$newStatus' WHERE candID = '$candID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: candidates.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+// DELETE CANDIDATE
+if(isset($_POST['delete'])) {
+    $candID = $_POST['candID'];
+    
+    $sql = "DELETE FROM candidates WHERE candID = '$candID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: candidates.php");
+    } else {
+        echo "Error deleting record: " . $conn->error;
+    }
+}
+
+// GET ALL POSITIONS FOR DROPDOWN
+$posSql = "SELECT posID, posName FROM positions WHERE posStat = 'Active'";
+$posResult = $conn->query($posSql);
+$positions = $posResult->fetch_all(MYSQLI_ASSOC);
+
+// GET ALL CANDIDATES FROM DATABASE
+$candSql = "SELECT candidates.candID, candidates.candFName, candidates.candLName, candidates.posID, candidates.candStat, positions.posName 
+            FROM candidates 
+            LEFT JOIN positions ON candidates.posID = positions.posID";
+$candResult = $conn->query($candSql);
+$candidates = $candResult->fetch_all(MYSQLI_ASSOC);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidates Management</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .form-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Candidates Management</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <form method="POST">
+        <h3 id="formTitle">Add Candidate</h3>
+        <input type="hidden" name="candID" id="candID">
+        <input type="text" name="candFName" id="candFName" placeholder="First Name" required>
+        <input type="text" name="candLName" id="candLName" placeholder="Last Name" required>
+        <select name="posID" id="posID" required>
+            <option value="">Position</option>
+            <?php foreach ($positions as $pos): ?>
+                <option value="<?php echo $pos['posID']; ?>"><?php echo $pos['posName']; ?></option>
+            <?php endforeach; ?>
+        </select>
+        <select name="candStat" id="candStat" required>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+        </select>
+        <button type="submit" name="add" id="submitBtn">Add</button>
+        <button type="button" id="cancelBtn" class="hidden" onclick="cancelEdit()">Cancel</button>
+    </form>
+
+    <h3>List of Candidates</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Position</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($candidates as $candidate): ?>
+            <tr>
+                <td><?php echo $candidate['candID']; ?></td>
+                <td><?php echo $candidate['candFName']; ?></td>
+                <td><?php echo $candidate['candLName']; ?></td>
+                <td><?php echo $candidate['posName']; ?></td>
+                <td><?php echo $candidate['candStat']; ?></td>
+                <td>
+                    <button type="button" onclick="editCandidate(<?php echo $candidate['candID']; ?>, '<?php echo $candidate['candFName']; ?>', '<?php echo $candidate['candLName']; ?>', <?php echo $candidate['posID']; ?>, '<?php echo $candidate['candStat']; ?>')">Update</button>
+                    
+                    <form method="POST" style="display:inline;">
+                        <input type="hidden" name="candID" value="<?php echo $candidate['candID']; ?>">
+                        <input type="hidden" name="currentStatus" value="<?php echo $candidate['candStat']; ?>">
+                        <button type="submit" name="toggle"><?php echo ($candidate['candStat'] == 'Active') ? 'Deactivate' : 'Activate'; ?></button>
+                    </form>
+                    
+                    <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this candidate?');">
+                        <input type="hidden" name="candID" value="<?php echo $candidate['candID']; ?>">
+                        <button type="submit" name="delete">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+
+    <script>
+        function editCandidate(candID, candFName, candLName, posID, candStat) {
+            // Fill the form with candidate data
+            document.getElementById('candID').value = candID;
+            document.getElementById('candFName').value = candFName;
+            document.getElementById('candLName').value = candLName;
+            document.getElementById('posID').value = posID;
+            document.getElementById('candStat').value = candStat;
+            
+            // Change form title and buttons
+            document.getElementById('formTitle').textContent = 'Update Candidate';
+            document.getElementById('submitBtn').name = 'update';
+            document.getElementById('submitBtn').textContent = 'Update Candidate';
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            
+            // Scroll to form
+            document.querySelector('.form-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            // Reset form
+            document.getElementById('candID').value = '';
+            document.getElementById('candFName').value = '';
+            document.getElementById('candLName').value = '';
+            document.getElementById('posID').value = '';
+            document.getElementById('candStat').value = 'Active';
+            
+            // Reset form title and buttons
+            document.getElementById('formTitle').textContent = 'Add New Candidate';
+            document.getElementById('submitBtn').name = 'add';
+            document.getElementById('submitBtn').textContent = 'Add Candidate';
+            document.getElementById('cancelBtn').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
+
+<---db.php--->
+<?php
+$servername = "localhost";
+$username = "root";
+$password = "";
+$dbname = "voting_system";
+
+$conn = new mysqli($servername, $username, $password, $dbname);
+
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+?>
+
+<---positions.php--->
+<?php
+session_start();
+include 'db.php';
+
+if(isset($_POST['add'])) {
+    $posName = $_POST['posName'];
+    $numOfPositions = $_POST['numOfPositions'];
+    $posStat = $_POST['posStat'];
+
+    $sql = "INSERT INTO positions (posName, numOfPositions, posStat) 
+            VALUES ('$posName', '$numOfPositions', '$posStat')";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: positions.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+if(isset($_POST['update'])) {
+    $posID = $_POST['posID'];
+    $posName = $_POST['posName'];
+    $numOfPositions = $_POST['numOfPositions'];
+    $posStat = $_POST['posStat'];
+    
+    $sql = "UPDATE positions SET 
+            posName = '$posName',
+            numOfPositions = '$numOfPositions',
+            posStat = '$posStat'
+            WHERE posID = '$posID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: positions.php");
+    } else {
+        echo "Error updating record: " . $conn->error;
+    }
+}
+
+if(isset($_POST['toggle'])) {
+    $posID = $_POST['posID'];
+    $currentStatus = $_POST['currentStatus'];
+    
+    $newStatus = ($currentStatus == 'Active') ? 'Inactive' : 'Active';
+    
+    $sql = "UPDATE positions SET posStat = '$newStatus' WHERE posID = '$posID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: positions.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+if(isset($_POST['delete'])) {
+    $posID = $_POST['posID'];
+    
+    $sql = "DELETE FROM positions WHERE posID = '$posID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: positions.php");
+    } else {
+        echo "Error deleting record: " . $conn->error;
+    }
+}
+
+$sql = "SELECT * FROM positions";
+$result = $conn->query($sql);
+$positions = $result->fetch_all(MYSQLI_ASSOC);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Positions Management</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .form-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Positions Management</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <form method="POST" class="form-section">
+        <h3 id="formTitle">Add New Position</h3>
+        
+        <input type="hidden" name="posID" id="posID">
+        
+        <label>Position Name:</label>
+        <input type="text" name="posName" id="posName" required>
+        
+        <label>Number of Positions:</label>
+        <input type="number" name="numOfPositions" id="numOfPositions" min="1" value="1" required>
+        
+        <label>Status:</label>
+        <select name="posStat" id="posStat" required>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+        </select>
+        
+        <button type="submit" name="add" id="submitBtn">Add Position</button>
+        <button type="button" id="cancelBtn" class="hidden" onclick="cancelEdit()">Cancel</button>
+    </form>
+
+    <h3>List of Positions</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Position Name</th>
+                <th>Number of Positions</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($positions as $position): ?>
+            <tr>
+                <td><?php echo $position['posID']; ?></td>
+                <td><?php echo $position['posName']; ?></td>
+                <td><?php echo $position['numOfPositions']; ?></td>
+                <td><?php echo $position['posStat']; ?></td>
+                <td>
+                    <button type="button" onclick="editPosition(<?php echo $position['posID']; ?>, '<?php echo $position['posName']; ?>', <?php echo $position['numOfPositions']; ?>, '<?php echo $position['posStat']; ?>')">Update</button>
+                    
+                    <form method="POST" style="display:inline;">
+                        <input type="hidden" name="posID" value="<?php echo $position['posID']; ?>">
+                        <input type="hidden" name="currentStatus" value="<?php echo $position['posStat']; ?>">
+                        <button type="submit" name="toggle"><?php echo ($position['posStat'] == 'Active') ? 'Deactivate' : 'Activate'; ?></button>
+                    </form>
+                    
+                    <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this position?');">
+                        <input type="hidden" name="posID" value="<?php echo $position['posID']; ?>">
+                        <button type="submit" name="delete">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+
+    <script>
+        function editPosition(posID, posName, numOfPositions, posStat) {
+            // Fill the form with position data
+            document.getElementById('posID').value = posID;
+            document.getElementById('posName').value = posName;
+            document.getElementById('numOfPositions').value = numOfPositions;
+            document.getElementById('posStat').value = posStat;
+            
+            // Change form title and buttons
+            document.getElementById('formTitle').textContent = 'Update Position';
+            document.getElementById('submitBtn').name = 'update';
+            document.getElementById('submitBtn').textContent = 'Update Position';
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            
+            // Scroll to form
+            document.querySelector('.form-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            // Reset form
+            document.getElementById('posID').value = '';
+            document.getElementById('posName').value = '';
+            document.getElementById('numOfPositions').value = '1';
+            document.getElementById('posStat').value = 'Active';
+            
+            // Reset form title and buttons
+            document.getElementById('formTitle').textContent = 'Add New Position';
+            document.getElementById('submitBtn').name = 'add';
+            document.getElementById('submitBtn').textContent = 'Add Position';
+            document.getElementById('cancelBtn').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
+
+<---results.php--->
+<?php
+session_start();
+include 'db.php';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Election Results</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Election Results</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <?php
+    // Get all active positions
+    $posSql = "SELECT * FROM positions WHERE posStat = 'Active' ORDER BY posID";
+    $posResult = $conn->query($posSql);
+    $positions = $posResult->fetch_all(MYSQLI_ASSOC);
+    
+    foreach ($positions as $position):
+        // Get all active candidates for this position
+        $candSql = "SELECT c.candID, c.candFName, c.candLName 
+                    FROM candidates c 
+                    WHERE c.posID = '{$position['posID']}' AND c.candStat = 'Active'
+                    ORDER BY c.candFName, c.candLName";
+        $candResult = $conn->query($candSql);
+        $candidates = $candResult->fetch_all(MYSQLI_ASSOC);
+        
+        // Calculate total votes for this position
+        $totalVotesSql = "SELECT COUNT(*) as totalVotes FROM votes WHERE posID = '{$position['posID']}'";
+        $totalVotesResult = $conn->query($totalVotesSql);
+        $totalVotesRow = $totalVotesResult->fetch_assoc();
+        $totalVotes = $totalVotesRow['totalVotes'];
+        
+        // Get vote counts for each candidate
+        $candidateVotes = [];
+        foreach ($candidates as $candidate) {
+            $voteSql = "SELECT COUNT(*) as voteCount FROM votes WHERE candID = '{$candidate['candID']}' AND posID = '{$position['posID']}'";
+            $voteResult = $conn->query($voteSql);
+            $voteRow = $voteResult->fetch_assoc();
+            $candidateVotes[$candidate['candID']] = $voteRow['voteCount'];
+        }
+    ?>
+    
+    <div class="position-box">
+        <h3><?php echo $position['posName']; ?></h3>
+        <p><strong>Number of Positions Available:</strong> <?php echo $position['numOfPositions']; ?></p>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>Candidate Name</th>
+                    <th>Total Votes</th>
+                    <th>Percentage</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($candidates as $candidate): ?>
+                    <?php 
+                    $voteCount = $candidateVotes[$candidate['candID']];
+                    $percentage = ($totalVotes > 0) ? ($voteCount / $totalVotes) * 100 : 0;
+                    ?>
+                    <tr>
+                        <td><?php echo $candidate['candFName'] . " " . $candidate['candLName']; ?></td>
+                        <td><?php echo $voteCount; ?></td>
+                        <td><?php echo number_format($percentage, 2); ?>%</td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+            <tfoot>
+                <tr class="tfoot-row">
+                    <td>Total Votes Cast</td>
+                    <td><?php echo $totalVotes; ?></td>
+                    <td>100.00%</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    
+    <?php endforeach; ?>
+
+</body>
+</html>
+
+<---style.css--->
+/* Simple and Clean UI */
+body {
+  font-family: Arial, sans-serif;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+  background-color: #ffffff;
+  color: #333;
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #333;
+  padding-bottom: 10px;
+}
+
+h3 {
+  color: #333;
+  margin-top: 20px;
+  margin-bottom: 15px;
+  font-size: 1.2em;
+}
+
+h4 {
+  color: #555;
+  margin-top: 15px;
+  margin-bottom: 10px;
+}
+
+/* Navigation */
+nav {
+  margin: 20px 0;
+  padding: 10px 0;
+  border-top: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+}
+
+nav a {
+  margin-right: 20px;
+  text-decoration: none;
+  color: #0066cc;
+  font-weight: 500;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+th, td {
+  border: 1px solid #ddd;
+  padding: 12px;
+  text-align: left;
+}
+
+th {
+  background-color: #f5f5f5;
+  font-weight: bold;
+}
+
+tr:hover {
+  background-color: #f9f9f9;
+}
+
+/* Forms */
+form {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #ddd;
+  background-color: #fafafa;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+
+input, textarea, select {
+  padding: 10px;
+  margin: 5px 0 15px 0;
+  width: 100%;
+  border: 1px solid #ddd;
+  font-size: 14px;
+  font-family: Arial, sans-serif;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #0066cc;
+  background-color: #f0f8ff;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
+
+/* Buttons */
+button {
+  padding: 10px 15px;
+  cursor: pointer;
+  margin-right: 8px;
+  margin-bottom: 5px;
+  border: 1px solid #999;
+  background-color: #f0f0f0;
+  font-size: 14px;
+}
+
+button:hover {
+  background-color: #e0e0e0;
+}
+
+.btn {
+  padding: 8px 15px;
+  text-decoration: none;
+  display: inline-block;
+  border: 1px solid #999;
+  background-color: #f0f0f0;
+  color: #333;
+}
+
+.btn:hover {
+  background-color: #e0e0e0;
+}
+
+.btn-cancel {
+  padding: 8px 15px;
+  background: #999;
+  color: white;
+  text-decoration: none;
+  border: none;
+}
+
+.btn-cancel:hover {
+  background: #777;
+}
+
+.btn-update {
+  padding: 8px 15px;
+  background: #0066cc;
+  color: white;
+  text-decoration: none;
+  border: none;
+  margin-right: 5px;
+}
+
+.btn-update:hover {
+  background: #0052a3;
+}
+
+.btn-toggle-active {
+  padding: 8px 15px;
+  background: #28a745;
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin-right: 5px;
+}
+
+.btn-toggle-active:hover {
+  background: #218838;
+}
+
+.btn-toggle-inactive {
+  padding: 8px 15px;
+  background: #999;
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin-right: 5px;
+}
+
+.btn-toggle-inactive:hover {
+  background: #777;
+}
+
+.btn-delete {
+  padding: 8px 15px;
+  background: #dc3545;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-delete:hover {
+  background: #c82333;
+}
+
+.btn-submit-vote {
+  font-size: 16px;
+  padding: 12px 24px;
+  background: #28a745;
+  color: white;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.btn-submit-vote:hover {
+  background: #218838;
+}
+
+/* Messages */
+.success-msg {
+  padding: 12px;
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+  margin: 15px 0;
+}
+
+.error-msg {
+  padding: 12px;
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+  margin: 15px 0;
+}
+
+/* Boxes */
+.position-box {
+  background: #f9f9f9;
+  padding: 20px;
+  margin: 20px 0;
+  border: 1px solid #ddd;
+  border-left: 4px solid #333;
+}
+
+.winner-box {
+  background: #f9f9f9;
+  padding: 20px;
+  margin: 20px 0;
+  border: 1px solid #ddd;
+  border-left: 4px solid #28a745;
+}
+
+.welcome-box {
+  padding: 15px;
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+  margin: 15px 0;
+}
+
+/* Utilities */
+.search-form {
+  background-color: #fafafa;
+  padding: 15px;
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+}
+
+.clear-search {
+  margin-left: 10px;
+}
+
+.action-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.create-form input, .edit-form input {
+  width: 100%;
+}
+
+.id-input {
+  width: 100px !important;
+}
+
+.inline-form {
+  display: inline;
+}
+
+.candidate-label {
+  display: block;
+  padding: 10px;
+  margin: 8px 0;
+  background: white;
+  border: 1px solid #ddd;
+  cursor: pointer;
+}
+
+.candidate-label:hover {
+  background: #f9f9f9;
+}
+
+.tfoot-row {
+  background: #f5f5f5;
+  font-weight: bold;
+}
+
+.winner-row {
+  background: #d4edda;
+}
+
+.summary-box {
+  margin-top: 15px;
+  padding: 12px;
+  background: #f0f8ff;
+  border-left: 3px solid #0066cc;
+}
+
+.no-candidates {
+  color: #dc3545;
+  text-align: center;
+  padding: 20px;
+}
+
+<---voters.php--->
+<?php
+session_start();
+include 'db.php';
+
+// ADD VOTER
+if(isset($_POST['add'])) {
+    $voterID = $_POST['voterID'];
+    $voterFName = $_POST['voterFName'];
+    $voterLName = $_POST['voterLName'];
+    $voterPass = password_hash($_POST['voterPass'], PASSWORD_DEFAULT);
+    $voterStat = $_POST['voterStat'];
+
+    $sql = "INSERT INTO voters (voterID, voterFName, voterLName, voterPass, voterStat) 
+            VALUES ('$voterID', '$voterFName', '$voterLName', '$voterPass', '$voterStat')";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: voters.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+// UPDATE VOTER
+if(isset($_POST['update'])) {
+    $voterID = $_POST['voterID'];
+    $voterFName = $_POST['voterFName'];
+    $voterLName = $_POST['voterLName'];
+    $voterStat = $_POST['voterStat'];
+    
+    if(!empty($_POST['voterPass'])) {
+        $voterPass = password_hash($_POST['voterPass'], PASSWORD_DEFAULT);
+        $sql = "UPDATE voters SET 
+                voterFName = '$voterFName',
+                voterLName = '$voterLName',
+                voterPass = '$voterPass',
+                voterStat = '$voterStat'
+                WHERE voterID = '$voterID'";
+    } else {
+        $sql = "UPDATE voters SET 
+                voterFName = '$voterFName',
+                voterLName = '$voterLName',
+                voterStat = '$voterStat'
+                WHERE voterID = '$voterID'";
+    }
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: voters.php");
+    } else {
+        echo "Error updating record: " . $conn->error;
+    }
+}
+
+// DEACTIVATE/ACTIVATE VOTER
+if(isset($_POST['toggle'])) {
+    $voterID = $_POST['voterID'];
+    $currentStatus = $_POST['currentStatus'];
+    
+    $newStatus = ($currentStatus == 'Active') ? 'Inactive' : 'Active';
+    
+    $sql = "UPDATE voters SET voterStat = '$newStatus' WHERE voterID = '$voterID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: voters.php");
+    } else {
+        echo "Error: " . $conn->error;
+    }
+}
+
+// DELETE VOTER
+if(isset($_POST['delete'])) {
+    $voterID = $_POST['voterID'];
+    
+    $sql = "DELETE FROM voters WHERE voterID = '$voterID'";
+    
+    if($conn->query($sql) === TRUE) {
+        header("Location: voters.php");
+    } else {
+        echo "Error deleting record: " . $conn->error;
+    }
+}
+
+// GET ALL VOTERS FROM DATABASE
+$sql = "SELECT voterID, voterFName, voterLName, voterStat, voted FROM voters";
+$result = $conn->query($sql);
+$voters = $result->fetch_all(MYSQLI_ASSOC);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voters Management</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .form-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Voters Management</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <form method="POST" class="form-section">
+        <h3 id="formTitle">Add New Voter</h3>
+        
+        <input type="hidden" name="oldVoterID" id="oldVoterID">
+        
+        <label>Voter ID:</label>
+        <input type="text" name="voterID" id="voterID" required>
+        
+        <label>Voter First Name:</label>
+        <input type="text" name="voterFName" id="voterFName" required>
+        
+        <label>Voter Last Name:</label>
+        <input type="text" name="voterLName" id="voterLName" required>
+        
+        <label>Password:</label>
+        <input type="password" name="voterPass" id="voterPass" required>
+        
+        <label>Status:</label>
+        <select name="voterStat" id="voterStat" required>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+        </select>
+        
+        <button type="submit" name="add" id="submitBtn">Add Voter</button>
+        <button type="button" id="cancelBtn" class="hidden" onclick="cancelEdit()">Cancel</button>
+    </form>
+
+    <h3>List of Voters</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Voter ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Status</th>
+                <th>Voted</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($voters as $voter): ?>
+            <tr>
+                <td><?php echo $voter['voterID']; ?></td>
+                <td><?php echo $voter['voterFName']; ?></td>
+                <td><?php echo $voter['voterLName']; ?></td>
+                <td><?php echo $voter['voterStat']; ?></td>
+                <td><?php echo $voter['voted']; ?></td>
+                <td>
+                    <button type="button" onclick="editVoter('<?php echo $voter['voterID']; ?>', '<?php echo $voter['voterFName']; ?>', '<?php echo $voter['voterLName']; ?>', '<?php echo $voter['voterStat']; ?>')">Update</button>
+                    
+                    <form method="POST" style="display:inline;">
+                        <input type="hidden" name="voterID" value="<?php echo $voter['voterID']; ?>">
+                        <input type="hidden" name="currentStatus" value="<?php echo $voter['voterStat']; ?>">
+                        <button type="submit" name="toggle"><?php echo ($voter['voterStat'] == 'Active') ? 'Deactivate' : 'Activate'; ?></button>
+                    </form>
+                    
+                    <form method="POST" style="display:inline;" onsubmit="return confirm('Delete this voter?');">
+                        <input type="hidden" name="voterID" value="<?php echo $voter['voterID']; ?>">
+                        <button type="submit" name="delete">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+
+    <script>
+        function editVoter(voterID, voterFName, voterLName, voterStat) {
+            // Fill the form with voter data
+            document.getElementById('oldVoterID').value = voterID;
+            document.getElementById('voterID').value = voterID;
+            document.getElementById('voterFName').value = voterFName;
+            document.getElementById('voterLName').value = voterLName;
+            document.getElementById('voterStat').value = voterStat;
+            document.getElementById('voterPass').value = '';
+            
+            // Change form title and buttons
+            document.getElementById('formTitle').textContent = 'Update Voter';
+            document.getElementById('submitBtn').name = 'update';
+            document.getElementById('submitBtn').textContent = 'Update Voter';
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            document.getElementById('voterPass').required = false;
+            
+            // Scroll to form
+            document.querySelector('.form-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            // Reset form
+            document.getElementById('oldVoterID').value = '';
+            document.getElementById('voterID').value = '';
+            document.getElementById('voterFName').value = '';
+            document.getElementById('voterLName').value = '';
+            document.getElementById('voterPass').value = '';
+            document.getElementById('voterStat').value = 'Active';
+            
+            // Reset form title and buttons
+            document.getElementById('formTitle').textContent = 'Add New Voter';
+            document.getElementById('submitBtn').name = 'add';
+            document.getElementById('submitBtn').textContent = 'Add Voter';
+            document.getElementById('cancelBtn').classList.add('hidden');
+            document.getElementById('voterPass').required = true;
+        }
+    </script>
+</body>
+</html>
+
+<---voting_system.sql--->
+-- phpMyAdmin SQL Dump
+-- version 5.2.1
+-- https://www.phpmyadmin.net/
+--
+-- Host: 127.0.0.1
+-- Generation Time: Nov 17, 2025 at 08:04 AM
+-- Server version: 10.4.32-MariaDB
+-- PHP Version: 8.2.12
+
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+START TRANSACTION;
+SET time_zone = "+00:00";
+
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+
+--
+-- Database: `voting_system`
+--
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `candidates`
+--
+
+CREATE TABLE `candidates` (
+  `candID` int(11) NOT NULL,
+  `candFName` varchar(255) NOT NULL,
+  `candLName` varchar(255) NOT NULL,
+  `posID` int(11) NOT NULL,
+  `candStat` enum('Active','Inactive') DEFAULT 'Active'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `positions`
+--
+
+CREATE TABLE `positions` (
+  `posID` int(11) NOT NULL,
+  `posName` varchar(255) NOT NULL,
+  `numOfPositions` int(11) NOT NULL DEFAULT 1,
+  `posStat` enum('Active','Inactive') DEFAULT 'Active'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `voters`
+--
+
+CREATE TABLE `voters` (
+  `voterID` varchar(50) NOT NULL,
+  `voterPass` varchar(255) NOT NULL,
+  `voterFName` varchar(255) NOT NULL,
+  `voterLName` varchar(255) NOT NULL,
+  `voterStat` enum('Active','Inactive') DEFAULT 'Active',
+  `voted` enum('Yes','No') DEFAULT 'No'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `votes`
+--
+
+CREATE TABLE `votes` (
+  `posID` int(11) NOT NULL,
+  `voterID` varchar(50) NOT NULL,
+  `candID` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Indexes for dumped tables
+--
+
+--
+-- Indexes for table `candidates`
+--
+ALTER TABLE `candidates`
+  ADD PRIMARY KEY (`candID`),
+  ADD KEY `posID` (`posID`);
+
+--
+-- Indexes for table `positions`
+--
+ALTER TABLE `positions`
+  ADD PRIMARY KEY (`posID`);
+
+--
+-- Indexes for table `voters`
+--
+ALTER TABLE `voters`
+  ADD PRIMARY KEY (`voterID`);
+
+--
+-- Indexes for table `votes`
+--
+ALTER TABLE `votes`
+  ADD PRIMARY KEY (`voterID`,`candID`,`posID`),
+  ADD KEY `posID` (`posID`),
+  ADD KEY `candID` (`candID`);
+
+--
+-- AUTO_INCREMENT for dumped tables
+--
+
+--
+-- AUTO_INCREMENT for table `candidates`
+--
+ALTER TABLE `candidates`
+  MODIFY `candID` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `positions`
+--
+ALTER TABLE `positions`
+  MODIFY `posID` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- Constraints for dumped tables
+--
+
+--
+-- Constraints for table `candidates`
+--
+ALTER TABLE `candidates`
+  ADD CONSTRAINT `candidates_ibfk_1` FOREIGN KEY (`posID`) REFERENCES `positions` (`posID`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `votes`
+--
+ALTER TABLE `votes`
+  ADD CONSTRAINT `votes_ibfk_1` FOREIGN KEY (`posID`) REFERENCES `positions` (`posID`) ON DELETE CASCADE,
+  ADD CONSTRAINT `votes_ibfk_2` FOREIGN KEY (`voterID`) REFERENCES `voters` (`voterID`) ON DELETE CASCADE,
+  ADD CONSTRAINT `votes_ibfk_3` FOREIGN KEY (`candID`) REFERENCES `candidates` (`candID`) ON DELETE CASCADE;
+COMMIT;
+
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
+<---voting.php--->
+<?php
+session_start();
+include 'db.php';
+
+$error = '';
+$loggedIn = false;
+
+if(isset($_POST['login'])) {
+    $voterID = $_POST['voterID'];
+    $voterPass = $_POST['voterPass'];
+    
+    $sql = "SELECT * FROM voters WHERE voterID = '$voterID' AND voterStat = 'Active'";
+    $result = $conn->query($sql);
+    
+    if($result->num_rows > 0) {
+        $voter = $result->fetch_assoc();
+        
+        // Verify password
+        if(password_verify($voterPass, $voter['voterPass'])) {
+            
+            if($voter['voted'] == 'Yes') {
+                $error = "You have already voted! You cannot vote again.";
+            } else {
+                $_SESSION['voterID'] = $voter['voterID'];
+                $_SESSION['voterFName'] = $voter['voterFName'];
+                $_SESSION['voterLName'] = $voter['voterLName'];
+                $_SESSION['voted'] = $voter['voted'];
+                $loggedIn = true;
+            }
+        } else {
+            $error = "Invalid password!";
+        }
+    } else {
+        $error = "Voter ID not found or account is inactive!";
+    }
+}
+
+if(isset($_POST['logout'])) {
+    session_destroy();
+    header("Location: voting.php");
+    exit();
+}
+
+if(isset($_POST['submit_vote'])) {
+    $voterID = $_SESSION['voterID'];
+    
+    $posSql = "SELECT * FROM positions WHERE posStat = 'Active'";
+    $posResult = $conn->query($posSql);
+    $positions = $posResult->fetch_all(MYSQLI_ASSOC);
+    
+    $errors = [];
+    
+    foreach ($positions as $position) {
+        $selectedCandidates = isset($_POST['position_' . $position['posID']]) ? $_POST['position_' . $position['posID']] : [];
+        $maxVotes = $position['numOfPositions'];
+        
+        if (count($selectedCandidates) > $maxVotes) {
+            $errors[] = "Position '{$position['posName']}': You selected " . count($selectedCandidates) . " candidates, but maximum allowed is {$maxVotes}.";
+        }
+    }
+
+    if (empty($errors)) {
+        $votesInserted = true;
+        
+        foreach ($positions as $position) {
+            $selectedCandidates = isset($_POST['position_' . $position['posID']]) ? $_POST['position_' . $position['posID']] : [];
+            
+            foreach ($selectedCandidates as $candID) {
+                $voteSql = "INSERT INTO votes (voterID, candID, posID) VALUES ('$voterID', '$candID', '{$position['posID']}')";
+                if(!$conn->query($voteSql)) {
+                    $votesInserted = false;
+                    break;
+                }
+            }
+        }
+        
+        if($votesInserted) {
+            $updateSql = "UPDATE voters SET voted = 'Yes' WHERE voterID = '$voterID'";
+            $conn->query($updateSql);
+            
+            $_SESSION['voteSuccess'] = true;
+            $loggedIn = false;
+        }
+    }
+}
+
+if(isset($_SESSION['voterID'])) {
+    $loggedIn = true;
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voting Module</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Voting Module</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <?php if(isset($_SESSION['voteSuccess'])): ?>
+        <div class="success-msg">
+            <strong>✓ Success!</strong> Your vote has been recorded successfully. Thank you for voting!
+        </div>
+        <?php unset($_SESSION['voteSuccess']); ?>
+    <?php endif; ?>
+
+    <?php if(!$loggedIn): ?>
+        <form method="POST" class="form-section">
+            <h3>Voter Login</h3>
+            
+            <?php if($error != ''): ?>
+                <div class="error-msg"><?php echo $error; ?></div>
+            <?php endif; ?>
+            
+            <label>Voter ID:</label>
+            <input type="text" name="voterID" required>
+            
+            <label>Password:</label>
+            <input type="password" name="voterPass" required>
+            
+            <button type="submit" name="login">Login</button>
+        </form>
+    <?php else: ?>
+        <div class="welcome-box">
+            <h3>Welcome, <?php echo $_SESSION['voterFName'] . " " . $_SESSION['voterLName']; ?>!</h3>
+            <p><strong>Voter ID:</strong> <?php echo $_SESSION['voterID']; ?></p>
+            <form method="POST" class="inline-form">
+                <button type="submit" name="logout">Logout</button>
+            </form>
+        </div>
+
+        <?php if(!empty($errors)): ?>
+            <?php foreach($errors as $err): ?>
+                <div class="error-msg"><?php echo $err; ?></div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+
+        <div class="position-box">
+            <h3>Cast Your Vote</h3>
+            <p><strong>Instructions:</strong> Select up to the maximum number of candidates allowed for each position.</p>
+            
+            <form method="POST">
+                <?php
+                $posSql = "SELECT * FROM positions WHERE posStat = 'Active' ORDER BY posID";
+                $posResult = $conn->query($posSql);
+                $positions = $posResult->fetch_all(MYSQLI_ASSOC);
+                
+                foreach ($positions as $position):
+                    $candSql = "SELECT * FROM candidates WHERE posID = '{$position['posID']}' AND candStat = 'Active' ORDER BY candLName, candFName";
+                    $candResult = $conn->query($candSql);
+                    $candidates = $candResult->fetch_all(MYSQLI_ASSOC);
+                ?>
+                
+                <div class="position-box">
+                    <h4><?php echo $position['posName']; ?></h4>
+                    <p><strong>Select up to <?php echo $position['numOfPositions']; ?> candidate(s)</strong></p>
+                    
+                    <?php if(empty($candidates)): ?>
+                        <p class="no-candidates">No active candidates available for this position.</p>
+                    <?php else: ?>
+                        <?php foreach($candidates as $candidate): ?>
+                            <label class="candidate-label">
+                                <input type="checkbox" 
+                                       name="position_<?php echo $position['posID']; ?>[]" 
+                                       value="<?php echo $candidate['candID']; ?>"
+                                       onchange="checkMaxVotes(<?php echo $position['posID']; ?>, <?php echo $position['numOfPositions']; ?>)">
+                                <?php echo $candidate['candFName'] . " " . $candidate['candLName']; ?>
+                            </label>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+                
+                <?php endforeach; ?>
+                
+                <button type="submit" name="submit_vote" class="btn-submit-vote">
+                    Submit Vote
+                </button>
+            </form>
+        </div>
+
+        <script>
+            function checkMaxVotes(posID, maxVotes) {
+                const checkboxes = document.querySelectorAll('input[name="position_' + posID + '[]"]:checked');
+                if (checkboxes.length > maxVotes) {
+                    alert('You can only select up to ' + maxVotes + ' candidate(s) for this position.');
+                    event.target.checked = false;
+                }
+            }
+        </script>
+    <?php endif; ?>
+</body>
+</html>
+
+<---winners.php--->
+<?php
+session_start();
+include 'db.php';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Election Winners</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Election Winners</h1>
+    <nav>
+        <a href="positions.php">Positions</a>
+        <a href="candidates.php">Candidates</a>
+        <a href="voters.php">Voters</a>
+        <a href="voting.php">Vote</a>
+        <a href="results.php">Results</a>
+        <a href="winners.php">Winners</a>
+    </nav>
+
+    <?php
+    // Get all active positions
+    $posSql = "SELECT * FROM positions WHERE posStat = 'Active' ORDER BY posID";
+    $posResult = $conn->query($posSql);
+    $positions = $posResult->fetch_all(MYSQLI_ASSOC);
+    
+    foreach ($positions as $position):
+        // Get candidates with vote counts, ordered by votes DESC
+        $candSql = "SELECT 
+                        c.candID, 
+                        c.candFName, 
+                        c.candLName, 
+                        COUNT(v.candID) as voteCount
+                    FROM candidates c
+                    LEFT JOIN votes v ON c.candID = v.candID AND v.posID = '{$position['posID']}'
+                    WHERE c.posID = '{$position['posID']}' AND c.candStat = 'Active'
+                    GROUP BY c.candID
+                    ORDER BY voteCount DESC, c.candFName, c.candLName";
+        $candResult = $conn->query($candSql);
+        $candidates = $candResult->fetch_all(MYSQLI_ASSOC);
+        
+        // Get top winners (limited by numOfPositions)
+        $winners = array_slice($candidates, 0, $position['numOfPositions']);
+    ?>
+    
+    <div class="winner-box">
+        <h3><?php echo $position['posName']; ?></h3>
+        <p><strong>Number of Positions Available:</strong> <?php echo $position['numOfPositions']; ?></p>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Winner Name</th>
+                    <th>Total Votes</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if(empty($winners)): ?>
+                    <tr>
+                        <td colspan="4" style="text-align: center; color: #666;">No candidates available for this position.</td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach($winners as $index => $winner): ?>
+                        <tr class="winner-row">
+                            <td><?php echo $index + 1; ?></td>
+                            <td><?php echo $winner['candFName'] . " " . $winner['candLName']; ?></td>
+                            <td><?php echo $winner['voteCount']; ?></td>
+                            <td>
+                                <?php if($index < $position['numOfPositions']): ?>
+                                    <span style="color: #28a745; font-weight: bold;">✓ WINNER</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+        
+        <?php if(!empty($winners)): ?>
+            <p class="summary-box">
+                <strong>Summary:</strong> 
+                <?php 
+                $winnerNames = array_map(function($w) { return $w['candFName'] . " " . $w['candLName']; }, $winners);
+                echo "The winner" . (count($winners) > 1 ? "s are: " : " is: ") . implode(", ", $winnerNames) . ".";
+                ?>
+            </p>
+        <?php else: ?>
+            <p class="summary-box" style="color: #dc3545;">
+                <strong>No votes cast yet for this position.</strong>
+            </p>
+        <?php endif; ?>
+    </div>
+    
+    <?php endforeach; ?>
+
+</body>
+</html>
+
+
+
+<---LATEST--->
+/* Simple and Clean UI */
+body {
+  font-family: Arial, sans-serif;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+  background-color: #ffffff;
+  color: #333;
+}
+
+h1 {
+  text-align: center;
+  color: #333;
+  margin-bottom: 30px;
+  border-bottom: 3px solid #0066cc;
+  padding-bottom: 15px;
+  font-size: 2em;
+  letter-spacing: 1px;
+}
+
+h3 {
+  color: #333;
+  margin-top: 20px;
+  margin-bottom: 15px;
+  font-size: 1.2em;
+}
+
+h4 {
+  color: #555;
+  margin-top: 15px;
+  margin-bottom: 10px;
+}
+
+/* Navigation */
+nav {
+  margin: 30px 0;
+  padding: 20px;
+  border-top: 2px solid #333;
+  border-bottom: 2px solid #333;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  background-color: #f5f5f5;
+}
+
+nav a {
+  padding: 12px 20px;
+  text-decoration: none;
+  color: #fff;
+  font-weight: 600;
+  background-color: #0066cc;
+  font-size: 15px;
+  display: inline-block;
+  border-radius: 3px;
+  transition: background-color 0.3s;
+}
+
+nav a:hover {
+  background-color: #0052a3;
+  text-decoration: none;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  background: white;
+  border: 1px solid #ddd;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+th, td {
+  border: 1px solid #ddd;
+  padding: 12px;
+  text-align: left;
+}
+
+th {
+  background-color: #0066cc;
+  color: white;
+  font-weight: bold;
+}
+
+td {
+  padding: 15px 12px;
+}
+
+tr:hover {
+  background-color: #f0f8ff;
+}
+
+/* Forms */
+form {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #ddd;
+  background-color: #fafafa;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+
+input, textarea, select {
+  padding: 10px;
+  margin: 5px 0 15px 0;
+  width: 100%;
+  border: 1px solid #ddd;
+  font-size: 14px;
+  font-family: Arial, sans-serif;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #0066cc;
+  background-color: #f0f8ff;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  margin-right: 8px;
+}
+
+/* Buttons */
+button {
+  padding: 10px 15px;
+  cursor: pointer;
+  margin-right: 8px;
+  margin-bottom: 5px;
+  border: 1px solid #999;
+  background-color: #f0f0f0;
+  font-size: 14px;
+}
+
+button:hover {
+  background-color: #e0e0e0;
+}
+
+.btn {
+  padding: 8px 15px;
+  text-decoration: none;
+  display: inline-block;
+  border: 1px solid #999;
+  background-color: #f0f0f0;
+  color: #333;
+}
+
+.btn:hover {
+  background-color: #e0e0e0;
+}
+
+.btn-cancel {
+  padding: 8px 15px;
+  background: #999;
+  color: white;
+  text-decoration: none;
+  border: none;
+}
+
+.btn-cancel:hover {
+  background: #777;
+}
+
+.btn-update {
+  padding: 8px 15px;
+  background: #0066cc;
+  color: white;
+  text-decoration: none;
+  border: none;
+  margin-right: 5px;
+}
+
+.btn-update:hover {
+  background: #0052a3;
+}
+
+.btn-toggle-active {
+  padding: 8px 15px;
+  background: #28a745;
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin-right: 5px;
+}
+
+.btn-toggle-active:hover {
+  background: #218838;
+}
+
+.btn-toggle-inactive {
+  padding: 8px 15px;
+  background: #999;
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin-right: 5px;
+}
+
+.btn-toggle-inactive:hover {
+  background: #777;
+}
+
+.btn-delete {
+  padding: 8px 15px;
+  background: #dc3545;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-delete:hover {
+  background: #c82333;
+}
+
+.btn-submit-vote {
+  font-size: 16px;
+  padding: 12px 24px;
+  background: #28a745;
+  color: white;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.btn-submit-vote:hover {
+  background: #218838;
+}
+
+/* Messages */
+.success-msg {
+  padding: 12px;
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+  margin: 15px 0;
+}
+
+.error-msg {
+  padding: 12px;
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+  margin: 15px 0;
+}
+
+/* Boxes */
+.position-box {
+  background: #f9f9f9;
+  padding: 20px;
+  margin: 20px 0;
+  border: 1px solid #ddd;
+  border-left: 4px solid #333;
+}
+
+.winner-box {
+  background: #f9f9f9;
+  padding: 20px;
+  margin: 20px 0;
+  border: 1px solid #ddd;
+  border-left: 4px solid #28a745;
+}
+
+.welcome-box {
+  padding: 15px;
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+  margin: 15px 0;
+}
+
+/* Utilities */
+.search-form {
+  background-color: #fafafa;
+  padding: 15px;
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+}
+
+.clear-search {
+  margin-left: 10px;
+}
+
+.action-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.create-form input, .edit-form input {
+  width: 100%;
+}
+
+.id-input {
+  width: 100px !important;
+}
+
+.inline-form {
+  display: inline;
+}
+
+.candidate-label {
+  display: block;
+  padding: 10px;
+  margin: 8px 0;
+  background: white;
+  border: 1px solid #ddd;
+  cursor: pointer;
+}
+
+.candidate-label:hover {
+  background: #f9f9f9;
+}
+
+.tfoot-row {
+  background: #f5f5f5;
+  font-weight: bold;
+}
+
+.winner-row {
+  background: #d4edda;
+}
+
+.summary-box {
+  margin-top: 15px;
+  padding: 12px;
+  background: #f0f8ff;
+  border-left: 3px solid #0066cc;
+}
+
+.no-candidates {
+  color: #dc3545;
+  text-align: center;
+  padding: 20px;
+}
